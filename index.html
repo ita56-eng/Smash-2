@@ -79,6 +79,7 @@ button:disabled{opacity:.4;cursor:default}
 <div class="row" id="modes"><button data-m="duel" aria-pressed="false">1v1</button><button data-m="four" aria-pressed="true">4 players</button><button data-m="eight" aria-pressed="false">8 players</button><button data-m="team2" aria-pressed="false">2v2</button><button data-m="team4" aria-pressed="false">4v4</button></div>
 <div id="teamBox" class="row" hidden><span>Players are:</span><button data-side="same">On the same team</button><button data-side="split">On opposite teams</button></div>
 <div id="rivalBox" hidden><p id="pick2">Choose your rival</p><div class="row" id="rivals"></div></div>
+<div id="itemBox" class="row"><span>Items:</span><button data-it="1">On</button><button data-it="0">Off</button></div>
 <div id="botBox" class="row"><span>Bots:</span><button data-b="easy">Easy</button><button data-b="normal">Normal</button><button data-b="hard">Hard</button><button data-b="impossible">Impossible</button></div>
 <div id="mapBox"><p>Choose your map</p><div class="row" id="maps"></div></div>
 <button id="go">Fight!</button>
@@ -112,8 +113,12 @@ button:disabled{opacity:.4;cursor:default}
 <p>The keys listed elsewhere in this manual are for 1 player. Battle pass XP goes to player 1.</p>
 <h2>Fight</h2>
 <p><b>Hit:</b> J. Stand close and face your rival.</p>
-<p><b>Super:</b> K (the Special button), when your charge bar is full. The bar fills over time, and faster when you hit or get hit.</p>
+<p><b>Super:</b> K (the Special button), when your charge bar is full. The bar fills only when you hit rivals or get hit.</p>
 <p>The higher your damage %, the farther you fly. Fall or fly off the screen and you lose one of your 3 lives.</p>
+<h2>Items</h2>
+<p>Items fall into the arena. Walk into one to take it. Turn them off with the Items switch.</p>
+<p><b>Jump boost</b> and <b>Speed boost</b> last 8 seconds. <b>Shield</b> protects you for 2.5 seconds. <b>Shawarma</b> heals 35%.</p>
+<p><b>Sword</b> (longer reach), <b>Hammer</b> (slow and very strong) and <b>Grenade</b> (one throw): press Hit to use them.</p>
 <h2>Teams and training</h2>
 <p><b>2v2 and 4v4:</b> Blue against Red. You can't hurt your own teammates, and the last team standing wins. Bots fill the empty places.</p>
 <p><b>Training:</b> a scarecrow that doesn't fight back, a super that is always ready and unlimited lives. No XP. Press Esc or Menu to leave.</p>
@@ -227,7 +232,7 @@ function setVol(){if(musicOut){musicOut.gain.value=(vol.music/100)**2;fxOut.gain
 ['3333','2442','3234','3225','2333','5323','1452','4422','4332','2343','3432'].forEach((v,i)=>{const [speed,power,weight,jump]=[...v].map(Number);Object.assign(C[i],{speed,power,weight,jump})});
 const rate=(v,step)=>1+(v-3)*step;
 const $=s=>document.querySelector(s),cv=$('#game'),g=cv.getContext('2d');
-let two=false,me=0,rival=1,mode='four',F=[],tents=[],walls=[],bombs=[],fx=[],over='',last=0,run=false,mi=0,count=0,paused=false;
+let two=false,me=0,rival=1,mode='four',F=[],tents=[],walls=[],bombs=[],fx=[],items=[],nades=[],itemT=5,itemsOn=true,over='',last=0,run=false,mi=0,count=0,paused=false;
 // online: role is '' (solo), 'host' or 'guest'
 let role='',peer=null,hostConn=null,players=[],room='',frame=0;
 const P=[{x:170,y:560,w:940},{x:240,y:440,w:190,s:1},{x:850,y:440,w:190,s:1},{x:545,y:320,w:190,s:1},{x:80,y:300,w:130,s:1},{x:1070,y:300,w:130,s:1}];
@@ -424,7 +429,7 @@ const BOTS={easy:{wait:.45,hit:.25,sup:.1,speed:165,dmg:.7,xp:.6},normal:{wait:.
  hard:{wait:.09,hit:.8,sup:.65,speed:240,dmg:1.15,xp:1.4},impossible:{wait:0,hit:1,sup:1,speed:285,dmg:1.35,xp:2}};
 let kind='',side='same',bot='normal',feed=[],result=null,paid=false,wasReady=false;
 
-function make(i,k,n,human){return{i,d:C[i],sk:'',nm:'',tt:'',nc:'',kills:0,assists:0,dealt:0,lastBy:-1,hitBy:new Map,x:n==2?[440,840][k]:n==4?[250,510,770,1030][k]:215+k*(850/7),y:SPAWN,drop:true,vx:0,vy:0,face:k%2?-1:1,dmg:0,lives:3,jumps:2,atk:0,sp:0,charge:0,ice:0,stun:0,trap:0,inv:1,cpu:!human,tick:0,think:0,in:{}}}
+function make(i,k,n,human){return{i,d:C[i],sk:'',nm:'',tt:'',nc:'',kills:0,assists:0,dealt:0,lastBy:-1,hitBy:new Map,x:n==2?[440,840][k]:n==4?[250,510,770,1030][k]:215+k*(850/7),y:SPAWN,drop:true,vx:0,vy:0,face:k%2?-1:1,dmg:0,lives:3,jumps:2,atk:0,sp:0,charge:0,ice:0,stun:0,trap:0,inv:1,item:'',itemT:0,jumpT:0,speedT:0,shield:0,cpu:!human,tick:0,think:0,in:{}}}
 function start(){
  if(role=='guest')return;
  const humans=role=='host'?players.map(p=>p.c):two?[me,rival]:[me];
@@ -448,7 +453,7 @@ function start(){
  if(role=='host')players.forEach((p,k)=>{p.fi=k;if(p.conn)p.conn.send({t:'start',mi:k,ids,map,bot,kind})});
  showGame();
 }
-function resetMatch(){feed=[];result=null;paid=false;wasReady=false;sounds=[]}
+function resetMatch(){items=[];nades=[];itemT=5;feed=[];result=null;paid=false;wasReady=false;sounds=[]}
 function showGame(){
  beat=0;
  closePause();$('#menu').hidden=true;$('#play').hidden=false;
@@ -463,20 +468,20 @@ function hurt(t,dmg,dir,power=1,src,up){
  if(t.inv>0||t.lives<1)return;
  if(src){if(src.cpu)dmg*=BOTS[bot].dmg;src.dealt+=dmg;mark(t,src)}
  snd(dmg>10?'big':'hit');
- t.dmg+=dmg;t.charge+=dmg;if(src&&src.sp<=0)src.charge+=dmg*1.5;const k=(1+t.dmg/70)*power/rate(t.d.weight,.12);
+ t.dmg+=dmg;t.charge+=dmg*.6;if(src&&src.sp<=0)src.charge+=dmg*.9;const k=(1+t.dmg/70)*power/rate(t.d.weight,.12);
  t.vx=dir*170*k*(up?.3:1);t.vy=-190*k*(up?2.2:1);t.stun=.12+t.dmg*.0015;t.inv=.25;t.trap=t.ice=0;
  fx.push({x:t.x,y:t.y-60,t:.3,r:18+dmg*2});
 }
 const DUMMY={n:'Dummy',move:'',shirt:'#b5893b',speed:3,power:3,weight:3,jump:3,scarecrow:1};
 const TEAMS=[['Blue','#4fb4ff'],['Red','#ff5a4a']];
-const K=f=>f.as??f.i,foes=f=>F.filter(o=>o!=f&&o.team!=f.team&&o.lives>0&&!(o.gone>0));
+const K=f=>f.as??f.i,foes=f=>F.filter(o=>o!=f&&o.team!=f.team&&!(o.shield>0)&&o.lives>0&&!(o.gone>0));
 function special(f){
  const k=K(f);
  snd('super');f.charge=0;f.tick=0;f.seen=new Set;f.stomp=new Map;
  if(k==2){for(const o of [...foes(f),{x:f.x+90*f.face,y:f.y},{x:f.x-90*f.face,y:f.y}].slice(0,4)){
    const x=Math.max(190,Math.min(1090,o.x+(Math.random()*60-30))),p=floor(x,o.y)||P[0];
    tents.push({x,y:p.y,o:f,t:3})}f.sp=3}
- else{f.sp=[3,2.5,0,5,3,3.5,8,3.5,5,2.4,6][k];
+ else{f.sp=[3,2.5,0,5,3,3.5,5,3.5,5,2.4,5][k];
   if(k==6){f.roll=true;snd('jump')}
   if(k==8){f.weather=Math.random()<.5?'cold':'hot';feed.push({s:label(f)+(f.weather=='cold'?': Cold hands!':': Hot feet!'),t:3})}
   if(k==9)f.num=1+Math.floor(Math.random()*10);
@@ -491,6 +496,47 @@ function punch(f,o){
   else{f.seen.add(o);hurt(o,base,f.face,1,f);o.ice=o.trap=.75}
  }else if(w=='hot'){hurt(o,base+3,f.face,1.1,f);o.burn=3;o.burnBy=F.indexOf(f)}
  else hurt(o,base,f.face,1,f);
+}
+// items that fall into the arena
+const ITEMS=['jump','speed','shield','food','sword','hammer','grenade'];
+const ITEM_NAMES={jump:'Jump boost',speed:'Speed boost',shield:'Shield',food:'Shawarma',sword:'Sword',hammer:'Hammer',grenade:'Grenade'};
+function take(f,k){
+ if(k=='jump')f.jumpT=8;else if(k=='speed')f.speedT=8;else if(k=='shield')f.shield=2.5;
+ else if(k=='food')f.dmg=Math.max(0,f.dmg-35);
+ else{f.item=k;f.itemT=k=='hammer'?7:k=='sword'?9:15}
+ snd(k=='food'?'gulp':'jump');feed.push({s:label(f)+' got: '+ITEM_NAMES[k],t:2});
+}
+function useItem(f){
+ if(f.item=='grenade'){f.atk=.18;f.item='';nades.push({x:f.x+f.face*30,y:f.y-60,vx:f.face*520,vy:-330,t:1.2,o:f});return}
+ const sword=f.item=='sword';f.atk=sword?.18:.3;
+ for(const o of foes(f)){const d=(o.x-f.x)*f.face;if(d>-20&&d<(sword?130:105)&&Math.abs(o.y-f.y)<(sword?70:90))hurt(o,sword?14:22,f.face,sword?1.1:1.8,f)}
+}
+function updateItems(dt){
+ if(itemsOn&&count<=0&&!over&&(itemT-=dt)<=0){itemT=6+Math.random()*3;
+  if(items.length<3)items.push({k:ITEMS[Math.floor(Math.random()*ITEMS.length)],x:220+Math.random()*840,y:-30,t:12,rest:false})}
+ for(const it of items){
+  if(!it.rest){const py=it.y;it.y+=230*dt;for(const q of P)if(it.x>q.x&&it.x<q.x+q.w&&py<=q.y&&it.y>=q.y){it.y=q.y;it.rest=true}}
+  else it.t-=dt;
+  const f=F.find(f=>f.lives>0&&!f.dummy&&Math.abs(f.x-it.x)<45&&f.y-it.y>-20&&f.y-it.y<80);
+  if(f){take(f,it.k);it.t=0}
+ }
+ items=items.filter(it=>it.t>0&&it.y<800);
+ for(const n of nades){n.t-=dt;n.vy+=900*dt;n.x+=n.vx*dt;const py=n.y;n.y+=n.vy*dt;
+  for(const q of P)if(n.vy>0&&n.x>q.x&&n.x<q.x+q.w&&py<=q.y&&n.y>=q.y){n.y=q.y;n.vy*=-.4;n.vx*=.6}
+  if(n.t<=0||foes(n.o).some(o=>Math.hypot(o.x-n.x,o.y-50-n.y)<45)){n.dead=1;snd('boom');fx.push({x:n.x,y:n.y,t:.45,r:110});
+   for(const o of foes(n.o))if(Math.hypot(o.x-n.x,o.y-50-n.y)<120)hurt(o,22,Math.sign(o.x-n.x)||1,1.5,n.o)}
+ }
+ nades=nades.filter(n=>!n.dead);
+}
+function drawItem(k,x,y,z=1){
+ g.save();g.translate(x,y);g.scale(z,z);
+ if(k=='jump'||k=='speed'){box(-18,-38,36,38,k=='jump'?'#bdf2ff':'#fff1b8');box(-14,-47,28,9,'#8a5a2a');g.save();g.translate(0,-19);if(k=='speed')g.rotate(Math.PI/2);poly([[0,-15],[12,-1],[5,-1],[5,13],[-5,13],[-5,-1],[-12,-1]],k=='jump'?'#2fbf5a':'#ff7a00');g.restore()}
+ else if(k=='shield'){poly([[-20,-40],[20,-40],[18,-18],[0,0],[-18,-18]],'#4fb4ff');line([[0,-34],[0,-9]],'#fff',5);line([[-10,-26],[10,-26]],'#fff',5)}
+ else if(k=='food'){poly([[-19,-34],[19,-34],[5,0],[-5,0]],'#f0c878');for(const [a,c] of [[-10,'#8a4a22'],[1,'#5fae3e'],[11,'#d91f3c']])oval(g,a,-36,9,8,c,2);line([[-13,-22],[12,-14]],'#fff',4)}
+ else if(k=='sword'){line([[0,-18],[0,-58]],'#160f26',13);line([[0,-18],[0,-56]],'#dfe6ff',8);line([[-13,-17],[13,-17]],'#ffd23f',7);line([[0,-14],[0,-2]],'#8a4a22',8)}
+ else if(k=='hammer'){line([[0,0],[0,-40]],'#8a4a22',8);box(-22,-56,44,22,'#9aa0a6')}
+ else{oval(g,0,-16,15,17,'#3f7a3a');box(-7,-39,14,9,'#c7ced9');line([[5,-37],[15,-28]],'#c7ced9',4)}
+ g.restore();
 }
 function cpu(f,dt){
  if(f.drop)return;
@@ -512,25 +558,28 @@ function step(f,dt){
  if(kind=='train'&&!f.cpu&&f.sp<=0&&f.as==null)f.charge=100;
  if(f.gone>0){f.gone-=dt;if(f.gone<=0){const b=f.by;Object.assign(f,{x:b.x+b.face*50,y:b.y-5,inv:0});hurt(f,12,b.face,1,b);f.inv=1}return}
  if(f.as!=null&&(f.copy-=dt)<=0){f.as=null;f.sp=0;f.charge=0}
- if(f.burn>0){const d=3*Math.min(dt,f.burn),by=F[f.burnBy];f.burn-=dt;f.dmg+=d;if(by){by.dealt+=d;mark(f,by)}}
+ for(const k of ['itemT','jumpT','speedT','shield'])f[k]-=dt;
+ if(f.itemT<=0)f.item='';
+ if(f.burn>0&&!(f.shield>0)){const d=3*Math.min(dt,f.burn),by=F[f.burnBy];f.burn-=dt;f.dmg+=d;if(by){by.dealt+=d;mark(f,by)}}
  const I=f.in,fly=K(f)==3&&f.sp>0;
  for(const k of ['atk','sp','stun','trap','inv','ice'])f[k]-=dt;
- f.charge=Math.min(100,f.charge+(f.sp>0?0:4*dt));
+ f.charge=Math.min(100,f.charge); // no filling over time
  const free=f.stun<=0&&f.trap<=0&&!f.drop;
  if(free){
-  const m=(I.r?1:0)-(I.l?1:0);f.vx=m*(f.cpu?BOTS[bot].speed:260)*rate(f.d.speed,.1)*(K(f)==5&&f.sp>0?1.1:1);if(m)f.face=m;
+  const m=(I.r?1:0)-(I.l?1:0);f.vx=m*(f.cpu?BOTS[bot].speed:260)*rate(f.d.speed,.1)*(K(f)==5&&f.sp>0?1.1:1)*(f.speedT>0?1.4:1);if(m)f.face=m;
   if(fly)f.vy=((I.d?1:0)-(I.j||I.hold?1:0))*230;
-  else{if(I.j&&f.jumps>0){f.vy=-630*rate(f.d.jump,f.d.jump<3?.025:.05);f.jumps--;snd('jump')}if(I.d&&f.y<558&&f.vy==0){f.y+=6}}
+  else{if(I.j&&f.jumps>0){f.vy=-630*rate(f.d.jump,f.d.jump<3?.025:.05)*(f.jumpT>0?1.3:1);f.jumps--;snd('jump')}if(I.d&&f.y<558&&f.vy==0){f.y+=6}}
   const ball=K(f)==10&&f.sp>0;
   const spin=K(f)==6&&f.sp>0;
   if(spin){if(f.cpu)f.roll=!(f.x<230&&f.face<0||f.x>1050&&f.face>0);/* bots stop before an edge */else if(I.a){f.roll=!f.roll;snd('jump')}
    if(f.roll)f.vx=f.face*480}
   else if(I.a&&ball&&f.atk<=-.5){f.atk=.25;f.rush=new Set;snd('jump')}
-  else if(I.a&&!ball&&f.atk<=-.15){f.atk=.18;for(const o of foes(f)){const d=(o.x-f.x)*f.face;if(d>-20&&d<75&&Math.abs(o.y-f.y)<65)punch(f,o)}}
+  else if(I.a&&!ball&&f.item&&f.atk<=(f.item=='hammer'?-.5:-.15))useItem(f);
+  else if(I.a&&!ball&&!f.item&&f.atk<=-.15){f.atk=.18;for(const o of foes(f)){const d=(o.x-f.x)*f.face;if(d>-20&&d<75&&Math.abs(o.y-f.y)<65)punch(f,o)}}
   if(I.s&&f.charge>=100)special(f);
  }else if(f.trap>0)f.vx=0;
  I.j=I.a=I.s=false;
- if(K(f)==6&&f.sp>0&&f.roll&&free)for(const o of foes(f)){if(Math.abs(o.x-f.x)<55&&Math.abs(o.y-f.y)<70&&o.inv<=0&&!(f.stomp.get(o)>f.sp-.8)){f.stomp.set(o,f.sp);hurt(o,10*rate(f.d.power,.12),f.face,1.1,f)}}
+ if(K(f)==6&&f.sp>0&&f.roll&&free)for(const o of foes(f)){if(Math.abs(o.x-f.x)<55&&Math.abs(o.y-f.y)<70&&o.inv<=0&&!(f.stomp.get(o)<f.sp+.7)){f.stomp.set(o,f.sp);hurt(o,10*rate(f.d.power,.12),f.face,1.1,f)}}
  if(K(f)==10&&f.sp>0&&f.atk>0&&free){f.vx=f.face*650; // tackle charge: each rival is hit once
   for(const o of foes(f)){const d=(o.x-f.x)*f.face;if(d>-30&&d<70&&Math.abs(o.y-f.y)<70&&o.inv<=0&&f.rush&&!f.rush.has(o)){f.rush.add(o);hurt(o,17*rate(f.d.power,.12),f.face,1.9,f)}}}
  if(f.sp>0){
@@ -557,7 +606,7 @@ function step(f,dt){
    for(const [i,at] of f.hitBy)if(clock-at<6&&F[i]!==by&&F[i]!==f)F[i].assists++}
   f.lastBy=-1;f.hitBy.clear();
   fx.push({x:Math.max(30,Math.min(1250,f.x)),y:Math.max(30,Math.min(690,f.y)),t:.7,r:110});
-  Object.assign(f,{drop:false,x:640,y:120,vx:0,vy:0,dmg:0,inv:2,stun:0,trap:0,ice:0,sp:0,burn:0});
+  Object.assign(f,{drop:false,x:640,y:120,vx:0,vy:0,dmg:0,inv:2,stun:0,trap:0,ice:0,sp:0,burn:0,item:'',jumpT:0,speedT:0,shield:0});
  }
 }
 function update(dt){
@@ -571,6 +620,7 @@ function update(dt){
  for(const b of bombs){b.vy+=900*dt;b.y+=b.vy*dt;
   if(foes(b.o).some(o=>Math.hypot(o.x-b.x,o.y-40-b.y)<40)||P.some(p=>b.x>p.x&&b.x<p.x+p.w&&b.y>p.y&&b.y<p.y+30)||b.y>780){
    b.dead=1;snd('boom');fx.push({x:b.x,y:b.y,t:.4,r:75});for(const o of foes(b.o))if(Math.hypot(o.x-b.x,o.y-40-b.y)<80)hurt(o,13,Math.sign(o.x-b.x)||1,1,b.o)}}
+ updateItems(dt);
  tents=tents.filter(t=>t.t>0);bombs=bombs.filter(b=>!b.dead);
  feed.forEach(e=>e.t-=dt);feed=feed.filter(e=>e.t>0).slice(-4);
  fx.forEach(e=>e.t-=dt);fx=fx.filter(e=>e.t>0);
@@ -622,6 +672,10 @@ function draw(t){
    text('★ ULTIMATE',f.x,f.y-150-(k==mi?4:0),k==mi?22:16,Math.sin(t*12)>0?'#fff':'#7ee8fa')}
   fighter(g,f.d,f.x,f.y,f.face,t+k,{run:f.vx&&f.vy==0,air:f.vy!=0,atk:f.atk,belt:K(f)==0&&f.sp>0,nose:K(f)==1&&f.sp>0,ears:K(f)==3&&f.sp>0,cold:K(f)==8&&f.sp>0&&f.weather=='cold',hot:K(f)==8&&f.sp>0&&f.weather=='hot',pc:K(f)==9&&f.sp>0?(f.sp>1.2?'rnd.Next(11)':String(f.num)):null,tiny:K(f)==5&&f.sp>0,football:K(f)==10&&f.sp>0,roll:K(f)==6&&f.sp>0&&f.roll,bare:K(f)==7&&f.sp>0,gulp:F.some(o=>o.gone>0&&o.by==f)});
   g.globalAlpha=1;
+  if(f.item)drawItem(f.item,f.x+f.face*(f.atk>0?52:34),f.y-34,.9);
+  if(f.shield>0){g.beginPath();g.arc(f.x,f.y-55,68,0,7);g.fillStyle='#4fb4ff44';g.fill();g.strokeStyle='#bfefff';g.lineWidth=4;g.stroke()}
+  if(f.jumpT>0)drawItem('jump',f.x-34,f.y-100,.45);
+  if(f.speedT>0)drawItem('speed',f.x+34,f.y-100,.45);
   if(f.burn>0)for(const d of [-18,16])flame(g,f.x+d,f.y-20-Math.sin(t*14+d)*4,1);
   if(f.ice>0){g.fillStyle='#9fe8ff88';g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.roundRect(f.x-38,f.y-122,76,124,12);g.fill();g.stroke()}
   if(K(f)==7&&f.sp>0){g.fillStyle='#7ee8fa33';g.beginPath();g.moveTo(f.x,f.y-90);g.lineTo(f.x+f.face*520,f.y-296);g.lineTo(f.x+f.face*520,f.y+116);g.fill()}
@@ -629,6 +683,8 @@ function draw(t){
   text(label(f)+(f.as!=null?' + '+C[f.as].n:''),f.x,f.y-128,18,f.nc||(k!=mi?'#fff':'#ffd23f'));
   if(f.tt)text(f.tt,f.x,f.y-113,12,'#cfc6ff');
  });
+ for(const it of items)drawItem(it.k,it.x,it.y);
+ for(const n of nades)drawItem('grenade',n.x,n.y+16);
  for(const b of bombs){oval(g,b.x,b.y,11,11,shade(g,'#333',b.x,b.y,11));oval(g,b.x+6,b.y-13,4,4,'#ff8a00',0)}
  for(const e of fx){g.save();g.translate(e.x,e.y);g.rotate(e.t*5);g.beginPath();for(let i=0;i<16;i++){const r=i%2?e.r*.45:e.r;g.lineTo(Math.cos(i*.393)*r,Math.sin(i*.393)*r)}g.closePath();g.globalAlpha=Math.min(1,e.t*3);g.fillStyle='#fff3a0';g.fill();g.lineWidth=5;g.strokeStyle='#ff6a2b';g.stroke();g.restore()}
  F.forEach((f,k)=>{
@@ -701,7 +757,8 @@ function menu(){
  $('#people').hidden=!!role;document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.p=='2')==two));
  extras();
  const cat=mode=='train'?'train':mode.startsWith('team')?'team':'solo';
- $('#cats').hidden=role=='guest';$('#modes').hidden=role=='guest'||cat=='train';
+ $('#cats').hidden=role=='guest';$('#itemBox').hidden=role=='guest';
+ document.querySelectorAll('[data-it]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.it=='1')==itemsOn));$('#modes').hidden=role=='guest'||cat=='train';
  document.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c==cat));
  document.querySelectorAll('[data-m]').forEach(b=>{b.hidden=(b.dataset.m.startsWith('team')?'team':'solo')!=cat;b.setAttribute('aria-pressed',b.dataset.m==mode)});
  $('#go').hidden=role=='guest';
@@ -797,7 +854,7 @@ function fromHost(code,m){
   if($('#play').hidden){mi=m.you;me=players[mi].c;menu()}
   if(first){const c=save.fighter??me;hostConn.send({t:'me',c,sk:skinOf(c),...profile()})}}
  else if(m.t=='start'){mi=m.mi;kind=m.kind;me=m.ids[mi];map=m.map;bot=m.bot;resetMatch();F=m.ids.map(i=>({i,d:C[i],x:-500,y:0,lives:3,dmg:0,charge:0,face:1}));tents=[];walls=[];bombs=[];fx=[];over='';count=kind=='train'?0:3;showGame()}
- else if(m.t=='state'){kind=m.kind;F=m.F.map(f=>({...f,d:f.dummy?DUMMY:look(f.i,f.sk)}));feed=m.feed;map=m.map;m.sounds.forEach(play);F.forEach(f=>f.by=F[f.by]);tents=m.tents;walls=m.walls;bombs=m.bombs;fx=m.fx;over=m.over;count=m.count}
+ else if(m.t=='state'){kind=m.kind;F=m.F.map(f=>({...f,d:f.dummy?DUMMY:look(f.i,f.sk)}));feed=m.feed;map=m.map;m.sounds.forEach(play);F.forEach(f=>f.by=F[f.by]);tents=m.tents;walls=m.walls;bombs=m.bombs;items=m.items;nades=m.nades;fx=m.fx;over=m.over;count=m.count}
  else if(m.t=='menu'){toMenu()}
  else if(m.t=='closed'){leaveRoom(m.why||'The host closed the room.')}
 }
@@ -805,8 +862,8 @@ const r=v=>Math.round(v*100)/100;
 const slim=(list,keys)=>list.map(o=>{const n={};for(const k of keys)if(o[k]!=null)n[k]=typeof o[k]=='number'?r(o[k]):o[k];return n});
 function broadcast(){
  const m={t:'state',kind,over,count:r(count),map,feed,sounds:sounds.splice(0),
-  F:slim(F,['i','x','y','vx','vy','face','dmg','lives','sp','charge','ice','inv','gone','as','atk','kills','assists','dealt','sk','nm','tt','nc','weather','num','burn','team','dummy','roll']),
-  tents:tents.map(t=>({x:r(t.x),y:t.y,full:!!t.full})),walls:slim(walls,['x','y','d','t']),bombs:slim(bombs,['x','y']),fx:slim(fx,['x','y','t','r'])};
+  F:slim(F,['i','x','y','vx','vy','face','dmg','lives','sp','charge','ice','inv','gone','as','atk','kills','assists','dealt','sk','nm','tt','nc','weather','num','burn','team','dummy','roll','item','shield','jumpT','speedT']),
+  tents:tents.map(t=>({x:r(t.x),y:t.y,full:!!t.full})),walls:slim(walls,['x','y','d','t']),bombs:slim(bombs,['x','y']),items:slim(items,['k','x','y']),nades:slim(nades,['x','y']),fx:slim(fx,['x','y','t','r'])};
  m.F.forEach((f,k)=>{if(F[k].by)f.by=F.indexOf(F[k].by)});
  for(const p of players){const c=p.conn;if(c&&c.open&&p.fi!=null&&!(c.dataChannel&&c.dataChannel.bufferedAmount>60000))c.send(m)}
 }
@@ -819,6 +876,7 @@ setVol();
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x==b));menu()});
 document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{side=b.dataset.side;menu()});
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{mode={solo:'four',team:'team2',train:'train'}[b.dataset.c];menu()});
+document.querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>{itemsOn=b.dataset.it=='1';menu()});
 $('#go').onclick=start;
 $('#again').onclick=$('#pAgain').onclick=e=>{e.target.blur();start()};
 $('#back').onclick=$('#pBack').onclick=backToChoose;
@@ -870,11 +928,11 @@ const INFO=['Whips his belt in front of him for 3 seconds, hitting again and aga
 'Grows huge ears, flies for 5 seconds and drops bombs. Hold Jump to rise and Drop to go down.',
 'Raises 2 earth walls in front of him that launch rivals and block the way.',
 'Turns tiny and fast for 3.5 seconds. Rivals just above him get launched.',
-'For 8 seconds, he rolls as a spinning ball that hurts rivals it crashes into. Press Hit to stop, and again to roll. Careful: you can roll off the map.',
+'For 5 seconds he rolls as a spinning ball that hurts rivals it crashes into. Press Hit to stop, and again to roll. Careful: you can roll off the map.',
 'Takes off his glasses and fires a wide beam that freezes rivals for 1.5 seconds.',
 'For 5 seconds he gets one of two powers, 50% each. Cold hands: his hits freeze a rival for 0.75 seconds, once per rival, and later hits on that rival do half damage. Hot feet: his kicks hurt more and burn for 3 seconds.',
 'Turns into a computer and picks a random number from 1 to 10, then blasts in front of him. The higher the number, the stronger and longer the blast.',
-'Puts on a football helmet and uniform for 6 seconds. Hit becomes a charging tackle that does big damage and knocks rivals far.'];
+'Puts on a football helmet and uniform for 5 seconds. Hit becomes a charging tackle that does big damage and knocks rivals far.'];
 C.forEach((d,i)=>{const e=document.createElement('div');e.className='super';
  e.innerHTML=`<canvas width="190" height="170" role="img" aria-label="${d.n}"></canvas><div><h3>${d.n}: ${d.move}</h3><p>${INFO[i]}</p>`+['Speed','Power','Weight','Jump'].map(n=>`<span class="stat">${n}<i>${'●'.repeat(d[n.toLowerCase()])}${'○'.repeat(5-d[n.toLowerCase()])}</i></span>`).join('')+'</div>';
  $('#supers').append(e);
