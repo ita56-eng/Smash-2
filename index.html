@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Crew Clash</title>
 <meta name="claude:search" content="A cartoon platform fighting game with a battle pass, skins and online rooms. Pick a fighter, then battle three or seven computer rivals, or one in a duel, using punches and special moves to knock them off the stage. Works with keyboard or touch.">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;700&display=swap" rel="stylesheet">
@@ -13,6 +13,7 @@ body{margin:0;background:#1b1440;color:#fff;font:16px Rubik,sans-serif;text-alig
 main{max-width:1200px;margin:auto;padding:8px}
 h1{font:clamp(36px,9vw,64px) 'Lilita One',Impact,sans-serif;color:#ffd23f;-webkit-text-stroke:2px #1b1440;text-shadow:0 6px #e8442e;margin:8px}
 .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0}
+*{touch-action:pan-x pan-y} /* scrolling only: no pinch or double-tap zoom */
 button{font:20px 'Lilita One',Impact,sans-serif;color:#fff;background:#3b2c85;border:3px solid #6f5bd0;border-radius:10px;padding:9px 18px;cursor:pointer;touch-action:none}
 button[aria-pressed=true]{background:#e8442e;border-color:#ffd23f}
 .card{width:128px;transform:skewX(-4deg)}
@@ -23,7 +24,7 @@ button[aria-pressed=true]{background:#e8442e;border-color:#ffd23f}
 #pad{justify-content:space-between}
 #pad span{display:flex;gap:8px}
 #pad button{width:64px;height:64px;padding:0;border-radius:50%;font-size:16px;-webkit-touch-callout:none}
-body{touch-action:manipulation}
+#pad,#pad *,#game,input[type=range]{touch-action:none}
 #play{touch-action:none}
 #turn{display:none;margin:4px}
 @media(max-width:600px){.row{gap:6px}.card{width:23%;padding:4px;font-size:15px}.card small{display:none}}
@@ -53,6 +54,20 @@ button:disabled{opacity:.4;cursor:default}
 .tiers{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 .tiers div{border:2px solid #6f5bd0;border-radius:8px;padding:6px;font-size:14px}.tiers .got{background:#3b2c85;border-color:#ffd23f}
 #pad button.ready{background:#14a7c0;border-color:#fff;opacity:1;box-shadow:0 0 18px 6px #7ee8fa}
+@media(pointer:coarse){
+#pad button{width:clamp(70px,21vw,88px);height:clamp(70px,21vw,88px);font-size:18px}
+#pad button[data-k=l],#pad button[data-k=r],#pad button[data-k=d]{font-size:30px}
+}
+@media(pointer:coarse) and (orientation:portrait){
+#pad{align-items:flex-end;flex-wrap:nowrap}
+#pad span{display:grid;grid-template-columns:auto auto;gap:8px;justify-items:center}
+#pad button[data-k=d]{grid-column:1/-1}
+#pad button[data-k=s]{grid-column:2}
+}
+@media(pointer:coarse) and (orientation:landscape){
+#pad{bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+#pad button{width:clamp(68px,9.4vw,84px);height:clamp(68px,9.4vw,84px)}
+}
 #manual::backdrop{background:#0b0720cc}
 #manual{color:#fff;width:min(640px,calc(100% - 24px));max-height:85vh;max-height:85dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:left;background:#2a1f66;border:3px solid #6f5bd0;border-radius:12px;padding:0 16px 12px;line-height:1.5}
 .stat{display:flex;justify-content:space-between;max-width:150px;font:11px Rubik,sans-serif}
@@ -79,6 +94,7 @@ button:disabled{opacity:.4;cursor:default}
 <div class="row" id="modes"><button data-m="duel" aria-pressed="false">1v1</button><button data-m="four" aria-pressed="true">4 players</button><button data-m="eight" aria-pressed="false">8 players</button><button data-m="team2" aria-pressed="false">2v2</button><button data-m="team4" aria-pressed="false">4v4</button></div>
 <div id="teamBox" class="row" hidden><span>Players are:</span><button data-side="same">On the same team</button><button data-side="split">On opposite teams</button></div>
 <div id="rivalBox" hidden><p id="pick2">Choose your rival</p><div class="row" id="rivals"></div></div>
+<div id="downBox" class="row"><span>▼ button on phone:</span><button data-dn="1">Yes</button><button data-dn="0">No</button></div>
 <div id="itemBox" class="row"><span>Items:</span><button data-it="1">On</button><button data-it="0">Off</button></div>
 <div id="botBox" class="row"><span>Bots:</span><button data-b="easy">Easy</button><button data-b="normal">Normal</button><button data-b="hard">Hard</button><button data-b="impossible">Impossible</button></div>
 <div id="mapBox"><p>Choose your map</p><div class="row" id="maps"></div></div>
@@ -757,7 +773,8 @@ function menu(){
  $('#people').hidden=!!role;document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.p=='2')==two));
  extras();
  const cat=mode=='train'?'train':mode.startsWith('team')?'team':'solo';
- $('#cats').hidden=role=='guest';$('#itemBox').hidden=role=='guest';
+ $('#cats').hidden=role=='guest';
+ $('[data-k=d]').hidden=save.down===false;document.querySelectorAll('[data-dn]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.dn=='1')==(save.down!==false)));$('#itemBox').hidden=role=='guest';
  document.querySelectorAll('[data-it]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.it=='1')==itemsOn));$('#modes').hidden=role=='guest'||cat=='train';
  document.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c==cat));
  document.querySelectorAll('[data-m]').forEach(b=>{b.hidden=(b.dataset.m.startsWith('team')?'team':'solo')!=cat;b.setAttribute('aria-pressed',b.dataset.m==mode)});
@@ -877,6 +894,10 @@ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m
 document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{side=b.dataset.side;menu()});
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{mode={solo:'four',team:'team2',train:'train'}[b.dataset.c];menu()});
 document.querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>{itemsOn=b.dataset.it=='1';menu()});
+document.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{save.down=b.dataset.dn=='1';store();menu()});
+// iPhone Safari ignores the viewport limit, so block its zoom gestures too
+for(const ev of ['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 $('#go').onclick=start;
 $('#again').onclick=$('#pAgain').onclick=e=>{e.target.blur();start()};
 $('#back').onclick=$('#pBack').onclick=backToChoose;
