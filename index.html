@@ -135,6 +135,8 @@ button:disabled{opacity:.4;cursor:default}
 <p>Items fall into the arena. Walk into one to take it. Turn them off with the Items switch.</p>
 <p><b>Jump boost</b> and <b>Speed boost</b> last 8 seconds. <b>Shield</b> protects you for 2.5 seconds. <b>Shawarma</b> heals 35%.</p>
 <p><b>Sword</b> (longer reach), <b>Hammer</b> (slow and very strong) and <b>Grenade</b> (one throw): press Hit to use them.</p>
+<h2>Awards</h2>
+<p>When a match ends, awards go to the top fighters: knockouts, damage, damage taken, falls, supers and items.</p>
 <h2>Teams and training</h2>
 <p><b>2v2 and 4v4:</b> Blue against Red. You can't hurt your own teammates, and the last team standing wins. Bots fill the empty places.</p>
 <p><b>Training:</b> a scarecrow that doesn't fight back, a super that is always ready and unlimited lives. No XP. Press Esc or Menu to leave.</p>
@@ -245,7 +247,7 @@ addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.r
 
 function setVol(){if(musicOut){musicOut.gain.value=(vol.music/100)**2;fxOut.gain.value=(vol.sfx/100)**2*1.1}document.querySelectorAll('[data-vol]').forEach(x=>x.value=vol[x.dataset.vol])}
 // speed, power, weight, jump (1-5, 3 is normal)
-['3333','2442','3234','3225','2333','5323','1452','4422','4332','2343','3432'].forEach((v,i)=>{const [speed,power,weight,jump]=[...v].map(Number);Object.assign(C[i],{speed,power,weight,jump})});
+['3333','2442','3234','3225','2333','5323','1452','4422','4332','2343','3332'].forEach((v,i)=>{const [speed,power,weight,jump]=[...v].map(Number);Object.assign(C[i],{speed,power,weight,jump})});
 const rate=(v,step)=>1+(v-3)*step;
 const $=s=>document.querySelector(s),cv=$('#game'),g=cv.getContext('2d');
 let two=false,me=0,rival=1,mode='four',F=[],tents=[],walls=[],bombs=[],fx=[],items=[],nades=[],itemT=5,itemsOn=true,over='',last=0,run=false,mi=0,count=0,paused=false;
@@ -445,7 +447,7 @@ const BOTS={easy:{wait:.45,hit:.25,sup:.1,speed:165,dmg:.7,xp:.6},normal:{wait:.
  hard:{wait:.09,hit:.8,sup:.65,speed:240,dmg:1.15,xp:1.4},impossible:{wait:0,hit:1,sup:1,speed:285,dmg:1.35,xp:2}};
 let kind='',side='same',bot='normal',feed=[],result=null,paid=false,wasReady=false;
 
-function make(i,k,n,human){return{i,d:C[i],sk:'',nm:'',tt:'',nc:'',kills:0,assists:0,dealt:0,lastBy:-1,hitBy:new Map,x:n==2?[440,840][k]:n==4?[250,510,770,1030][k]:215+k*(850/7),y:SPAWN,drop:true,vx:0,vy:0,face:k%2?-1:1,dmg:0,lives:3,jumps:2,atk:0,sp:0,charge:0,ice:0,stun:0,trap:0,inv:1,item:'',itemT:0,jumpT:0,speedT:0,shield:0,cpu:!human,tick:0,think:0,in:{}}}
+function make(i,k,n,human){return{i,d:C[i],sk:'',nm:'',tt:'',nc:'',kills:0,assists:0,dealt:0,taken:0,falls:0,supers:0,picks:0,lastBy:-1,hitBy:new Map,x:n==2?[440,840][k]:n==4?[250,510,770,1030][k]:215+k*(850/7),y:SPAWN,drop:true,vx:0,vy:0,face:k%2?-1:1,dmg:0,lives:3,jumps:2,atk:0,sp:0,charge:0,ice:0,stun:0,trap:0,inv:1,item:'',itemT:0,jumpT:0,speedT:0,shield:0,cpu:!human,tick:0,think:0,in:{}}}
 function start(){
  if(role=='guest')return;
  const humans=role=='host'?players.map(p=>p.c):two?[me,rival]:[me];
@@ -484,7 +486,7 @@ function hurt(t,dmg,dir,power=1,src,up){
  if(t.inv>0||t.lives<1)return;
  if(src){if(src.cpu)dmg*=BOTS[bot].dmg;src.dealt+=dmg;mark(t,src)}
  snd(dmg>10?'big':'hit');
- t.dmg+=dmg;t.charge+=dmg*.6;if(src&&src.sp<=0)src.charge+=dmg*.9;const k=(1+t.dmg/70)*power/rate(t.d.weight,.12);
+ t.dmg+=dmg;t.taken+=dmg;t.charge+=dmg*.6;if(src&&src.sp<=0)src.charge+=dmg*.9;const k=(1+t.dmg/70)*power/rate(t.d.weight,.12);
  t.vx=dir*170*k*(up?.3:1);t.vy=-190*k*(up?2.2:1);t.stun=.12+t.dmg*.0015;t.inv=.25;t.trap=t.ice=0;
  fx.push({x:t.x,y:t.y-60,t:.3,r:18+dmg*2});
 }
@@ -493,7 +495,7 @@ const TEAMS=[['Blue','#4fb4ff'],['Red','#ff5a4a']];
 const K=f=>f.as??f.i,foes=f=>F.filter(o=>o!=f&&o.team!=f.team&&!(o.shield>0)&&o.lives>0&&!(o.gone>0));
 function special(f){
  const k=K(f);
- snd('super');f.charge=0;f.tick=0;f.seen=new Set;f.stomp=new Map;
+ snd('super');f.supers++;f.charge=0;f.tick=0;f.seen=new Set;f.stomp=new Map;
  if(k==2){for(const o of [...foes(f),{x:f.x+90*f.face,y:f.y},{x:f.x-90*f.face,y:f.y}].slice(0,4)){
    const x=Math.max(190,Math.min(1090,o.x+(Math.random()*60-30))),p=floor(x,o.y)||P[0];
    tents.push({x,y:p.y,o:f,t:3})}f.sp=3}
@@ -517,6 +519,7 @@ function punch(f,o){
 const ITEMS=['jump','speed','shield','food','sword','hammer','grenade'];
 const ITEM_NAMES={jump:'Jump boost',speed:'Speed boost',shield:'Shield',food:'Shawarma',sword:'Sword',hammer:'Hammer',grenade:'Grenade'};
 function take(f,k){
+ f.picks++;
  if(k=='jump')f.jumpT=8;else if(k=='speed')f.speedT=8;else if(k=='shield')f.shield=2.5;
  else if(k=='food')f.dmg=Math.max(0,f.dmg-35);
  else{f.item=k;f.itemT=k=='hammer'?7:k=='sword'?9:15}
@@ -589,7 +592,7 @@ function step(f,dt){
   const spin=K(f)==6&&f.sp>0;
   if(spin){if(f.cpu)f.roll=!(f.x<230&&f.face<0||f.x>1050&&f.face>0);/* bots stop before an edge */else if(I.a){f.roll=!f.roll;snd('jump')}
    if(f.roll)f.vx=f.face*480}
-  else if(I.a&&ball&&f.atk<=-.5){f.atk=.25;f.rush=new Set;snd('jump')}
+  else if(I.a&&ball&&f.atk<=-.9){f.atk=.25;f.rush=new Set;snd('jump')}
   else if(I.a&&!ball&&f.item&&f.atk<=(f.item=='hammer'?-.5:-.15))useItem(f);
   else if(I.a&&!ball&&!f.item&&f.atk<=-.15){f.atk=.18;for(const o of foes(f)){const d=(o.x-f.x)*f.face;if(d>-20&&d<75&&Math.abs(o.y-f.y)<65)punch(f,o)}}
   if(I.s&&f.charge>=100)special(f);
@@ -597,7 +600,7 @@ function step(f,dt){
  I.j=I.a=I.s=false;
  if(K(f)==6&&f.sp>0&&f.roll&&free)for(const o of foes(f)){if(Math.abs(o.x-f.x)<55&&Math.abs(o.y-f.y)<70&&o.inv<=0&&!(f.stomp.get(o)<f.sp+.7)){f.stomp.set(o,f.sp);hurt(o,10*rate(f.d.power,.12),f.face,1.1,f)}}
  if(K(f)==10&&f.sp>0&&f.atk>0&&free){f.vx=f.face*650; // tackle charge: each rival is hit once
-  for(const o of foes(f)){const d=(o.x-f.x)*f.face;if(d>-30&&d<70&&Math.abs(o.y-f.y)<70&&o.inv<=0&&f.rush&&!f.rush.has(o)){f.rush.add(o);hurt(o,17*rate(f.d.power,.12),f.face,1.9,f)}}}
+  for(const o of foes(f)){const d=(o.x-f.x)*f.face;if(d>-30&&d<70&&Math.abs(o.y-f.y)<70&&o.inv<=0&&f.rush&&!f.rush.has(o)){f.rush.add(o);hurt(o,13*rate(f.d.power,.12),f.face,1.5,f)}}}
  if(f.sp>0){
   f.tick-=dt;
   if(K(f)==9&&f.sp<=.6&&!f.seen.has(f)){f.seen.add(f);const n=f.num;snd(n>5?'boom':'big');
@@ -617,7 +620,7 @@ function step(f,dt){
  if(f.stun>0)f.vx*=1-2*dt;
  if(f.vy>=0)for(const p of P)if(!(f.drop&&p.s)&&f.x>p.x-12&&f.x<p.x+p.w+12&&py<=p.y+1&&f.y>=p.y&&!(p.s&&I.d)){f.y=p.y;f.vy=0;f.jumps=2;f.drop=false}
  if(f.x<-90||f.x>1370||f.y>840||f.y<-220){
-  if(kind!='train')f.lives--;snd('ko');const by=F[f.lastBy];
+  if(kind!='train'){f.lives--;f.falls++}snd('ko');const by=F[f.lastBy];
   if(by&&by!==f){by.kills++;feed.push({s:label(by)+' knocked out '+label(f),t:3});
    for(const [i,at] of f.hitBy)if(clock-at<6&&F[i]!==by&&F[i]!==f)F[i].assists++}
   f.lastBy=-1;f.hitBy.clear();
@@ -723,6 +726,17 @@ function draw(t){
  if(over)summary();
 }
 const count_=(n,w)=>n+' '+w+(n==1?'':'s');
+// end-of-match awards
+const AWARDS=[['Knockout king','kills','KOs'],['Heavy hitter','dealt','damage'],['Punching bag','taken','damage taken'],['Frequent flyer','falls','falls'],['Super star','supers','supers'],['Collector','picks','items']];
+function awards(){
+ return AWARDS.map(([title,key,unit])=>{const top=Math.max(0,...F.map(f=>Math.round(f[key]||0))),who=F.filter(f=>Math.round(f[key]||0)==top);
+  return top>0?{title,who:label(who[0])+(who.length>1?' +'+(who.length-1):''),what:top+' '+(top==1?unit.replace(/s$/,''):unit)}:null}).filter(Boolean);
+}
+function celebrate(t){
+ text('Awards',1118,190,28,'#ffd23f');
+ awards().forEach((a,i)=>{const y=206+i*62;g.fillStyle='#ffffff18';g.fillRect(975,y,286,56);
+  text(a.title,1118,y+22,20,'#7ee8fa');text(a.who+' · '+a.what,1118,y+46,19,'#fff')});
+}
 function summary(){
  g.fillStyle='#0b0720e6';g.fillRect(0,0,1280,720);text(over,640,86,68,'#ffd23f');
  const me_=F[mi];const tally=f=>count_(f.kills||0,'kill')+' · '+count_(f.assists||0,'assist');
@@ -734,6 +748,7 @@ function summary(){
   text(label(f),450,y,26,col);text(String(f.kills||0),720,y,28,col);text(String(f.assists||0),860,y,28,col);
  });
  if(result){text(result.a,640,626,30,'#fff');text(result.b,640,678,26,'#7ee8fa')}
+ celebrate(performance.now()/1000);
 }
 function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;
  if(!$('#play').hidden){
@@ -879,7 +894,7 @@ const r=v=>Math.round(v*100)/100;
 const slim=(list,keys)=>list.map(o=>{const n={};for(const k of keys)if(o[k]!=null)n[k]=typeof o[k]=='number'?r(o[k]):o[k];return n});
 function broadcast(){
  const m={t:'state',kind,over,count:r(count),map,feed,sounds:sounds.splice(0),
-  F:slim(F,['i','x','y','vx','vy','face','dmg','lives','sp','charge','ice','inv','gone','as','atk','kills','assists','dealt','sk','nm','tt','nc','weather','num','burn','team','dummy','roll','item','shield','jumpT','speedT']),
+  F:slim(F,['i','x','y','vx','vy','face','dmg','lives','sp','charge','ice','inv','gone','as','atk','kills','assists','dealt','taken','falls','supers','picks','sk','nm','tt','nc','weather','num','burn','team','dummy','roll','item','shield','jumpT','speedT']),
   tents:tents.map(t=>({x:r(t.x),y:t.y,full:!!t.full})),walls:slim(walls,['x','y','d','t']),bombs:slim(bombs,['x','y']),items:slim(items,['k','x','y']),nades:slim(nades,['x','y']),fx:slim(fx,['x','y','t','r'])};
  m.F.forEach((f,k)=>{if(F[k].by)f.by=F.indexOf(F[k].by)});
  for(const p of players){const c=p.conn;if(c&&c.open&&p.fi!=null&&!(c.dataChannel&&c.dataChannel.bufferedAmount>60000))c.send(m)}
